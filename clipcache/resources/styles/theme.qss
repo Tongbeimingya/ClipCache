@@ -157,9 +157,19 @@ QFrame#card[pinned="true"] {
 }
 
 QFrame#card[pinned="true"]:hover {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
         stop:0 {{card_pinned_hover_gradient_start}}, stop:1 {{card_pinned_hover_gradient_end}});
     border-color: rgba({{pinned_border_rgb}}, {{card_pinned_hover_border_alpha}});
+}
+
+/* --- Focused Card --- */
+QFrame#card[focused="true"] {
+    border-color: rgba({{focus_border_rgb}}, {{focus_alpha}});
+    border-width: 2.5px;
+}
+
+QFrame#card[focused="true"]:hover {
+    border-color: rgba({{focus_border_rgb}}, 0.9);
 }
 
 /* --- Card Content Labels --- */

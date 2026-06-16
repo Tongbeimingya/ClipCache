@@ -131,3 +131,16 @@ def get_resource_path(relative_path: str) -> str:
         base = Path(__file__).parent
 
     return str(Path(base) / relative_path)
+
+
+def truncate_text(text: str, max_chars: int = 200) -> str:
+    """Truncate text at word boundary, appending ellipsis if truncated."""
+    if len(text) <= max_chars:
+        return text
+    truncated = text[:max_chars]
+    last_space = truncated.rfind(' ')
+    last_newline = truncated.rfind('\n')
+    break_point = max(last_space, last_newline)
+    if break_point > max_chars * 0.8:
+        truncated = truncated[:break_point]
+    return truncated + " …"

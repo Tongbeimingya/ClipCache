@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Optional, List
 
-from .utils import ensure_data_dir, calculate_hash_text, calculate_hash, format_bytes, file_icon_for, get_logger
+from .utils import ensure_data_dir, calculate_hash_text, calculate_hash, format_bytes, file_icon_for, get_logger, truncate_text
 
 log = get_logger("history_store")
 
@@ -77,6 +77,17 @@ class HistoryStore:
         with self._lock:
             conn.executescript(CREATE_TABLES_SQL)
             conn.commit()
+
+    def _fts_delete(self, conn: sqlite3.Connection, rowid: int):
+        """Delete a row from the FTS5 index. Best-effort, logs failures."""
+        try:
+            conn.execute(
+                "INSERT INTO entries_fts(entries_fts, rowid, text_content) "
+                "VALUES('delete', ?, '')",
+                (rowid,)
+            )
+        except Exception as e:
+            log.debug("FTS delete failed for rowid %s: %s", rowid, e)
 
     # Safety cap — refuse to store any single blob larger than this
     _MAX_BLOB_BYTES = 500 * 1024 * 1024     # 500 MB hard cap per entry
@@ -279,8 +290,8 @@ class HistoryStore:
             else data.hex()
         )
 
+        # ── Phase 1: Dedup + path resolution (lock held briefly) ──
         with self._lock:
-            # Check recent entries (broader dedup window than just "last")
             cursor = conn.execute(
                 "SELECT content_hash FROM entries ORDER BY timestamp DESC LIMIT ?",
                 (self._RECENT_DEDUP_WINDOW,)
@@ -299,52 +310,44 @@ class HistoryStore:
             else:
                 return None
 
-            full_path = self._data_dir / file_path
+        # ── Phase 2: File I/O OUTSIDE the lock (must NOT block DB) ──
+        full_path = self._data_dir / file_path
+        try:
+            full_path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+
+        try:
+            with open(full_path, 'wb') as f:
+                f.write(data)
+        except OSError:
+            return None
+
+        file_size = len(data)
+        timestamp = int(time.time() * 1000)
+
+        if content_type == 'text' and text_preview:
+            preview = truncate_text(text_preview)
+        elif content_type == 'text':
             try:
-                full_path.parent.mkdir(parents=True, exist_ok=True)
-            except OSError:
-                pass
-
-            try:
-                with open(full_path, 'wb') as f:
-                    f.write(data)
-            except OSError:
-                return None
-
-            file_size = len(data)
-            timestamp = int(time.time() * 1000)
-
-            if content_type == 'text' and text_preview:
-                if len(text_preview) > 200:
-                    truncated = text_preview[:200]
-                    last_space = truncated.rfind(' ')
-                    last_newline = truncated.rfind('\n')
-                    break_point = max(last_space, last_newline)
-                    if break_point > 160:
-                        truncated = truncated[:break_point]
-                    preview = truncated + " …"
-                else:
-                    preview = text_preview
-            elif content_type == 'text':
-                try:
-                    full_text = data.decode('utf-8', errors='replace')
-                    if len(full_text) > 200:
-                        truncated = full_text[:200]
-                        last_space = truncated.rfind(' ')
-                        last_newline = truncated.rfind('\n')
-                        break_point = max(last_space, last_newline)
-                        if break_point > 160:
-                            truncated = truncated[:break_point]
-                        preview = truncated + " …"
-                    else:
-                        preview = full_text
-                except Exception as e:
-                    log.debug("text decode failed: %s", e)
-                    preview = ""
-            else:
+                full_text = data.decode('utf-8', errors='replace')
+                preview = truncate_text(full_text)
+            except Exception as e:
+                log.debug("text decode failed: %s", e)
                 preview = ""
+        else:
+            preview = ""
 
-            # DB insert (and FTS for text) — both in same lock for atomicity
+        # For FTS: decode full text once (reused in Phase 3)
+        fts_text = None
+        if content_type == 'text':
+            try:
+                fts_text = data.decode('utf-8', errors='replace')
+            except Exception:
+                fts_text = None
+
+        # ── Phase 3: DB insert (lock held ONLY for this fast op) ──
+        with self._lock:
             try:
                 conn.execute(
                     """INSERT INTO entries (uuid, content_type, timestamp, pinned, text_preview,
@@ -353,13 +356,12 @@ class HistoryStore:
                     (entry_uuid, content_type, timestamp, preview, file_path, file_size, content_hash)
                 )
 
-                if content_type == 'text':
+                if content_type == 'text' and fts_text:
                     try:
-                        full_text = data.decode('utf-8', errors='replace')
                         rowid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
                         conn.execute(
                             "INSERT INTO entries_fts(rowid, text_content) VALUES (?, ?)",
-                            (rowid, full_text)
+                            (rowid, fts_text)
                         )
                     except Exception as e:
                         log.debug("FTS insert failed (best-effort): %s", e)
@@ -367,6 +369,7 @@ class HistoryStore:
                 conn.commit()
             except Exception as e:
                 log.debug("DB insert failed, rolling back: %s", e)
+                # Clean up the blob file we already wrote
                 try:
                     if full_path.exists():
                         full_path.unlink(missing_ok=True)
@@ -374,17 +377,17 @@ class HistoryStore:
                     pass
                 return None
 
-            return {
-                'uuid': entry_uuid,
-                'content_type': content_type,
-                'timestamp': timestamp,
-                'pinned': 0,
-                'pinned_at': None,
-                'text_preview': preview,
-                'file_path': file_path,
-                'file_size_bytes': file_size,
-                'content_hash': content_hash,
-            }
+        return {
+            'uuid': entry_uuid,
+            'content_type': content_type,
+            'timestamp': timestamp,
+            'pinned': 0,
+            'pinned_at': None,
+            'text_preview': preview,
+            'file_path': file_path,
+            'file_size_bytes': file_size,
+            'content_hash': content_hash,
+        }
 
     def get_entries(self, limit: int = 100, offset: int = 0,
                     search_query: str = None, pinned_only: bool = False) -> list[dict]:

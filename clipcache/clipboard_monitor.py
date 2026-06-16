@@ -10,7 +10,6 @@ Core logic:
 """
 
 import os
-import re
 import time
 from pathlib import Path
 from typing import List, Optional
@@ -83,6 +82,8 @@ def _classify_mime(mime) -> str:
                 return 'image'
     except Exception as e:
         log.debug("classify_mime image check failed: %s", e)
+
+    # 3) Check for plain text
     try:
         if mime.hasText():
             text = mime.text()
@@ -101,6 +102,7 @@ def _classify_mime(mime) -> str:
                 return 'html'
     except Exception as e:
         log.debug("classify_mime html check failed: %s", e)
+
     return ''
 
 
@@ -118,17 +120,19 @@ class ClipboardMonitor(QObject):
         self._last_emit_ms = 0
         self._on_content = on_content  # Direct callback to bypass signal issues
 
+        # Poll timer as fallback — some clipboard changes don't fire dataChanged
+        self._poll_timer = QTimer(self)
+        self._poll_timer.timeout.connect(self._poll_clipboard)
+        self._poll_timer.start(1000)  # 1 second polling interval
+
         try:
             self._clipboard.dataChanged.connect(self._on_clipboard_changed)
         except Exception as e:
             log.debug("dataChanged signal connection failed: %s", e)
-        self._poll_timer.timeout.connect(self._poll_clipboard)
-        self._poll_timer.start(1000)  # 1 second polling interval
 
         # Don't initialize _last_hash to current hash - this prevents the first clipboard
-        # content from being ignored if it's already in the clipboard at startup
-        # self._last_hash = self._get_current_hash()
-        # Leave _last_hash as None, so the first clipboard change will always be processed
+        # content from being ignored if it's already in the clipboard at startup.
+        # Leave _last_hash as None, so the first clipboard change will always be processed.
 
     def suppress_next(self):
         """Suppress the next clipboard change (echo from our own writes)."""
@@ -160,12 +164,17 @@ class ClipboardMonitor(QObject):
                         return c
                 except Exception as e:
                     log.debug("os.path.exists failed for '%s': %s", c, e)
-                    continue, but return the raw value anyway
+                    continue
+
+            # No candidate exists — return the raw value anyway
             # so upstream code can show meaningful info / retry later.
             return lf
         except Exception as e:
             log.debug("_normalize_local_path failed: %s", e)
-            return None(mime) -> List[str]:
+            return None
+
+    @staticmethod
+    def _collect_local_paths(mime) -> List[str]:
         """Collect all valid local-file paths from the MIME URL list."""
         try:
             if not mime.hasUrls():
@@ -178,7 +187,7 @@ class ClipboardMonitor(QObject):
             return result
         except Exception as e:
             log.debug("_collect_local_paths failed: %s", e)
-            return [] ──────────────────────────────────────────
+            return []
 
     @staticmethod
     def _encode_image_to_png(img: QImage) -> Optional[bytes]:
@@ -194,7 +203,11 @@ class ClipboardMonitor(QObject):
                 if data:
                     return data
         except Exception as e:
-            log.debug("PNG encoding failed: %s", e)(path: str) -> Optional[bytes]:
+            log.debug("PNG encoding failed: %s", e)
+        return None
+
+    @staticmethod
+    def _read_local_image_file(path: str) -> Optional[bytes]:
         """Read a local image file — either via QImage (re-encoded to PNG)
         or as raw bytes (fallback)."""
         try:
@@ -209,7 +222,10 @@ class ClipboardMonitor(QObject):
             if raw:
                 return raw
         except Exception as e:
-            log.debug("_read_local_image_file failed for '%s': %s", path, e) ──────────────────────────────────────────────────
+            log.debug("_read_local_image_file failed for '%s': %s", path, e)
+        return None
+
+    # ── Hash-based dedup ──────────────────────────────────────────────
 
     def _get_current_hash(self, mime) -> Optional[str]:
         """Cheap hash of the given MIME data. Reads clipboard only once per cycle."""
@@ -254,12 +270,17 @@ class ClipboardMonitor(QObject):
 
         except Exception as e:
             log.debug("_get_current_hash failed: %s", e)
-            return None ─────────────────────────────────────────────
+
+        return None
+
+    # ── Clipboard change handlers ─────────────────────────────────────
 
     def _on_clipboard_changed(self):
+        """Qt signal handler — clipboard content changed."""
         self._check_and_emit()
 
     def _poll_clipboard(self):
+        """Poll timer handler — fallback for missed signals."""
         self._check_and_emit()
 
     def _check_and_emit(self):
@@ -279,10 +300,12 @@ class ClipboardMonitor(QObject):
         except Exception as e:
             log.debug("clipboard.mimeData() failed: %s", e)
             return
+
         current_hash = self._get_current_hash(mime)
         if current_hash is None:
             return
 
+        # Dedup: skip if same as last emitted content
         if self._last_hash is not None and current_hash == self._last_hash:
             return
 
@@ -299,16 +322,17 @@ class ClipboardMonitor(QObject):
             content = self._extract_content(mime)
         except Exception as e:
             log.debug("_extract_content failed: %s", e)
-            content = None
-            self._last_hash = current_hash
-            self._last_emit_ms = now_ms
-            # Direct callback to handler
-            if self._on_content:
-                try:
-                    self._on_content(content)
-                except Exception as e:
-                    log.debug("on_content callback failed: %s", e)
-            self._last_hash = current_hash
+
+        # Update state BEFORE callback to prevent re-entry from nested event loops
+        self._last_hash = current_hash
+        self._last_emit_ms = now_ms
+
+        # Direct callback to handler
+        if content and self._on_content:
+            try:
+                self._on_content(content)
+            except Exception as e:
+                log.debug("on_content callback failed: %s", e)
 
     # ── Content extraction ────────────────────────────────────────────
 
@@ -319,7 +343,7 @@ class ClipboardMonitor(QObject):
 
         kind = _classify_mime(mime)
 
-        # ── 1. File URLs (from Explorer / file manager) ─────────
+        # ── 1. File URLs (from Explorer / file manager) ───────────────
         if kind == 'file':
             try:
                 local_paths = self._collect_local_paths(mime)
@@ -334,6 +358,8 @@ class ClipboardMonitor(QObject):
                     except Exception as e:
                         log.debug("file path check failed: %s", e)
                         continue
+
+                if not real_files:
                     return None
 
                 # Single image file → read the full file as PNG image entry
@@ -351,7 +377,9 @@ class ClipboardMonitor(QObject):
                                     'file_paths': [p],
                                 }
                     except Exception as e:
-                        log.debug("image file read failed: %s", e) (copy files to our store)
+                        log.debug("image file read failed: %s", e)
+
+                # Multiple files or non-image → store as file entry
                 return {
                     'type': 'file',
                     'data': b'',
@@ -359,7 +387,10 @@ class ClipboardMonitor(QObject):
                     'preview': '',
                 }
             except Exception as e:
-                log.debug("file extraction failed: %s", e) (screenshot, WeChat image, paste) ─
+                log.debug("file extraction failed: %s", e)
+                return None
+
+        # ── 2. Clipboard image (screenshot, WeChat image, paste) ──────
         if kind == 'image':
             try:
                 img = mime.imageData()
@@ -372,11 +403,15 @@ class ClipboardMonitor(QObject):
                             'preview': '',
                         }
             except Exception as e:
-                log.debug("image extraction failed: %s", e) ──────────────────────────────────────────
+                log.debug("image extraction failed: %s", e)
+            return None
+
+        # ── 3. Plain text ─────────────────────────────────────────────
         if kind == 'text':
             try:
                 text = mime.text()
                 if text and text.strip():
+                    # Cap at 4 MB to avoid memory issues
                     if len(text) > 4 * 1024 * 1024:
                         text = text[:4 * 1024 * 1024]
                     return {
@@ -385,7 +420,10 @@ class ClipboardMonitor(QObject):
                         'preview': text[:200],
                     }
             except Exception as e:
-                log.debug("text extraction failed: %s", e) (rich-text from browser / Office) ──────────────
+                log.debug("text extraction failed: %s", e)
+            return None
+
+        # ── 4. HTML (rich-text from browser / Office) ─────────────────
         if kind == 'html':
             try:
                 from PySide6.QtGui import QTextDocumentFragment
@@ -402,3 +440,6 @@ class ClipboardMonitor(QObject):
                         }
             except Exception as e:
                 log.debug("html extraction failed: %s", e)
+            return None
+
+        return None

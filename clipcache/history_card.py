@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QApplication, QWidget
 )
 
-from .utils import format_timestamp, format_bytes, file_icon_for, get_logger
+from .utils import format_timestamp, format_bytes, file_icon_for, get_logger, truncate_text
 
 log = get_logger("history_card")
 
@@ -26,7 +26,6 @@ TEXT_CARD_MIN_H = 48        # minimum height for text cards
 IMAGE_CARD_MIN_H = 140      # fixed height for image cards (with thumbnail, size, time)
 FILE_CARD_MIN_H = 140       # fixed height for file cards
 THUMB_SIZE = 52             # thumbnail square side
-TEXT_PREVIEW_CHARS = 200    # max characters in preview (display only, full text stored)
 
 
 class HistoryCard(QFrame):
@@ -174,15 +173,7 @@ class HistoryCard(QFrame):
 
         else:
             # Text preview
-            preview_text = self.entry.get('text_preview', '') or ''
-            if len(preview_text) > TEXT_PREVIEW_CHARS:
-                truncated = preview_text[:TEXT_PREVIEW_CHARS]
-                last_space = truncated.rfind(' ')
-                last_newline = truncated.rfind('\n')
-                break_point = max(last_space, last_newline)
-                if break_point > TEXT_PREVIEW_CHARS * 0.8:
-                    truncated = truncated[:break_point]
-                preview_text = truncated + " …"
+            preview_text = truncate_text(self.entry.get('text_preview', '') or '')
 
             preview_label = QLabel(preview_text)
             preview_label.setObjectName("cardPreview")
