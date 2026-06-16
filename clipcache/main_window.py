@@ -425,11 +425,17 @@ class MainWindow(QWidget):
         skin = self._settings.get_skin()
         filename = SKIN_IMAGES.get(skin, "ball.png")
 
-        # Resolve image path — always look next to the exe (portable data dir)
-        from .utils import get_data_dir
+        # Resolve image path — look in data dir, then bundled resources
+        from .utils import get_data_dir, get_resource_path
         img_path = get_data_dir() / filename
 
-        # Fallback for dev mode: check dist/clipcache_data/ as well
+        # Fallback: check resources/skins/ (source tree or bundled)
+        if not img_path.exists():
+            resource_skin = get_resource_path(f"resources/skins/{filename}")
+            if resource_skin.exists():
+                img_path = resource_skin
+
+        # Fallback for dev mode: check dist/clipcache_data/
         if not img_path.exists():
             dev_candidates = [
                 Path(__file__).resolve().parent.parent / "dist" / "clipcache_data" / filename,

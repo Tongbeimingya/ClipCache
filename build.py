@@ -34,12 +34,13 @@ def build():
     if theme_dir.exists():
         args.append(f"--add-data={theme_dir}{os.pathsep}resources/styles")
 
-    # Add floating ball image
-    ball_img = project_root / "dist" / "clipcache_data" / "ball.png"
-    if ball_img.exists():
-        args.append(f"--add-data={ball_img}{os.pathsep}clipcache_data")
+    # Add floating ball images from source tree
+    skins_dir = project_root / "clipcache" / "resources" / "skins"
+    if skins_dir.exists():
+        for img in skins_dir.glob("*.png"):
+            args.append(f"--add-data={img}{os.pathsep}clipcache_data")
     else:
-        print(f"⚠ Warning: ball.png not found at {ball_img}")
+        print(f"⚠ Warning: skins directory not found at {skins_dir}")
 
     # Hidden imports for PySide6 and main package
     hidden_imports = [
