@@ -1,0 +1,409 @@
+/* ═══════════════════════════════════════════════════════
+   ClipCache Theme — Customizable
+   Palette applied at runtime via palettes.py
+   ═══════════════════════════════════════════════════════ */
+
+/* --- Global --- */
+* {
+    font-family: "Microsoft YaHei", "Segoe UI", "PingFang SC", sans-serif;
+}
+
+QWidget {
+    background: transparent;
+    color: {{text_primary}};
+    font-size: 12px;
+}
+
+/* --- Main Window Background --- */
+QMainWindow {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
+        stop:0 {{bg1}}, stop:0.3 {{bg2}}, stop:0.7 {{bg3}}, stop:1 {{bg4}});
+}
+
+/* --- Central container --- */
+QFrame#centralFrame {
+    background: rgba(255, 255, 255, 0.92);
+    border: 2px solid rgba({{accent_rgb}}, {{accent_light_alpha6}});
+    border-radius: 30px;
+}
+
+/* --- Title Bar --- */
+QWidget#titleBar {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, 
+        stop:0 rgba({{accent_rgb}}, {{titlebar_gradient_end_alpha}}), stop:1 transparent);
+    border-bottom: 1px solid rgba({{accent_rgb}}, {{accent_light_alpha4}});
+    border-top-left-radius: 30px;
+    border-top-right-radius: 30px;
+}
+
+QWidget#titleBar QLabel#titleLabel {
+    color: {{text_secondary}};
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+QWidget#titleBar QPushButton {
+    background: transparent;
+    color: {{text_icon}};
+    border: none;
+    border-radius: 12px;
+    padding: 0;
+    font-size: 14px;
+}
+
+QWidget#titleBar QPushButton:hover {
+    background: rgba({{accent_rgb}}, {{accent_light_alpha4}});
+    color: {{text_secondary}};
+}
+
+QPushButton#titleBtn {
+    background: transparent;
+    color: {{text_icon}};
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    text-align: center;
+}
+
+QPushButton#titleBtn:hover {
+    background: rgba({{accent_rgb}}, {{accent_light_alpha4}});
+    color: {{text_secondary}};
+}
+
+/* --- Search Bar Container --- */
+QWidget#searchBarContainer {
+    border: 1.5px solid rgba({{accent_rgb}}, {{accent_light_alpha6}});
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.85);
+    margin: 8px 14px;
+    min-height: 32px;
+}
+
+QWidget#searchBarContainer QHBoxLayout {
+    spacing: 0;
+    margin: 0;
+    padding: 0;
+}
+
+/* --- Search Icon --- */
+QLabel#searchIcon {
+    color: {{text_icon}};
+    font-size: 14px;
+    padding: 0 6px 0 12px;
+    min-width: 30px;
+}
+
+/* --- Search Input --- */
+QLineEdit#searchInput {
+    border: none;
+    background: transparent;
+    font-size: 12px;
+    color: {{text_primary}};
+    padding: 6px 12px 6px 0;
+    min-height: 32px;
+}
+
+QLineEdit#searchInput:focus {
+    outline: none;
+}
+
+QLineEdit#searchInput::placeholder {
+    color: {{text_placeholder}};
+}
+
+/* --- Search Input Clear Button --- */
+QLineEdit#searchInput QToolButton {
+    padding: 6px;
+    margin-right: 10px;
+    border: none;
+    border-radius: 12px;
+    background: rgba({{accent_rgb}}, {{accent_light_alpha4}});
+}
+
+QLineEdit#searchInput QToolButton:hover {
+    background: rgba({{accent_rgb}}, {{accent_light_alpha8}});
+}
+
+/* --- Search Bar Focus --- */
+QWidget#searchBarContainer:focus-within {
+    border-color: rgba({{focus_border_rgb}}, {{focus_alpha}});
+    background: rgba(255, 255, 255, {{search_focus_bg_alpha}});
+}
+
+/* --- Card --- */
+QFrame#card {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
+        stop:0 {{card_gradient_start}}, stop:1 {{card_gradient_end}});
+    border: 1.5px solid rgba({{accent_rgb}}, {{card_border_alpha}});
+    border-radius: 22px;
+    padding: 8px;
+    margin: 6px 10px;
+    width: calc(100% - 24px);
+}
+
+QFrame#card:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
+        stop:0 {{card_hover_gradient_start}}, stop:1 {{card_hover_gradient_end}});
+    border-color: rgba({{pinned_border_rgb}}, {{card_hover_border_alpha}});
+}
+
+/* --- Pinned Card --- */
+QFrame#card[pinned="true"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
+        stop:0 {{card_pinned_gradient_start}}, stop:1 {{card_pinned_gradient_end}});
+    border-color: rgba({{pinned_border_rgb}}, {{card_pinned_border_alpha}});
+    border-width: 2px;
+}
+
+QFrame#card[pinned="true"]:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
+        stop:0 {{card_pinned_hover_gradient_start}}, stop:1 {{card_pinned_hover_gradient_end}});
+    border-color: rgba({{pinned_border_rgb}}, {{card_pinned_hover_border_alpha}});
+}
+
+/* --- Card Content Labels --- */
+QLabel#cardPreview {
+    color: {{text_primary}};
+    font-size: 13px;
+    padding: 4px 6px;
+    line-height: 1.6;
+}
+
+QLabel#cardTime {
+    color: {{text_icon}};
+    font-size: 10px;
+    padding: 4px 6px;
+}
+
+QLabel#cardImageLabel {
+    color: {{image_label_color}};
+    font-size: 12px;
+    font-weight: 500;
+}
+
+QLabel#cardImageSize {
+    color: {{text_icon}};
+    font-size: 10px;
+}
+
+QLabel#cardThumbnail {
+    border-radius: 14px;
+    padding: 3px;
+    background: rgba({{accent_rgb}}, {{card_thumbnail_bg_alpha}});
+    border: 1.5px solid rgba({{accent_rgb}}, {{card_thumbnail_border_alpha}});
+}
+
+/* --- Cat Face Decoration --- */
+QLabel#catDecor {
+    color: {{text_muted}};
+    font-size: 13px;
+    opacity: 0.75;
+}
+
+QFrame#card:hover QLabel#catDecor {
+    color: {{cat_decor_hover}};
+    opacity: 0.95;
+}
+
+/* --- Card Buttons --- */
+QPushButton#pinBtn {
+    background: transparent;
+    border: none;
+    border-radius: 14px;
+    padding: 2px;
+    font-size: 16px;
+    color: {{pin_text_color}};
+}
+
+QPushButton#pinBtn:hover {
+    background: rgba({{accent_rgb}}, {{accent_light_alpha3}});
+    color: {{pin_hover_color}};
+}
+
+/* --- Pin Button (Pinned) --- */
+QPushButton#pinBtn[pinned="true"] {
+    color: {{pin_pinned_color}};
+}
+
+QPushButton#pinBtn[pinned="true"]:hover {
+    background: rgba({{pinned_border_rgb}}, {{pinned_border_alpha1}});
+    color: {{pin_pinned_hover_color}};
+}
+
+QPushButton#deleteBtn {
+    background: transparent;
+    border: none;
+    border-radius: 10px;
+    padding: 0;
+    font-size: 13px;
+    color: {{text_icon}};
+    margin-right: 6px;
+    text-align: center;
+}
+
+QPushButton#deleteBtn:hover {
+    background: rgba({{accent_rgb}}, {{accent_light_alpha2}});
+    color: {{accent_dark}};
+}
+
+/* --- Scroll Area --- */
+QScrollArea {
+    border: none;
+    background: transparent;
+}
+
+QScrollArea#cardArea {
+    background: transparent;
+}
+
+QWidget#cardContainer {
+    background: transparent;
+}
+
+/* --- Cute Scroll Bar --- */
+QScrollBar:vertical {
+    width: 12px;
+    background: rgba({{accent_rgb}}, 0.15);
+    border: none;
+    border-radius: 6px;
+    margin: 8px 4px 8px 2px;
+}
+
+QScrollBar::handle:vertical {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, 
+        stop:0 {{scrollbar_start}}, stop:1 {{scrollbar_mid}});
+    border-radius: 8px;
+    min-height: 40px;
+    border: 2px solid rgba(255, 255, 255, 0.6);
+}
+
+QScrollBar::handle:vertical:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, 
+        stop:0 {{scrollbar_hover_start}}, stop:1 {{scrollbar_hover_end}});
+    border: 2px solid rgba(255, 255, 255, 0.8);
+}
+
+QScrollBar::add-line:vertical {
+    height: 18px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, 
+        stop:0 transparent, stop:1 rgba({{accent_rgb}}, {{accent_light_alpha3}}));
+    border-bottom-left-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+
+QScrollBar::sub-line:vertical {
+    height: 18px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, 
+        stop:0 rgba({{accent_rgb}}, {{accent_light_alpha3}}), stop:1 transparent);
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+}
+
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: rgba({{accent_rgb}}, {{scrollbar_page_alpha}});
+}
+
+/* --- Status Bar --- */
+QWidget#statusBar {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, 
+        stop:0 transparent, stop:1 rgba({{accent_rgb}}, {{statusbar_gradient_end_alpha}}));
+    border-top: 1px solid rgba({{accent_rgb}}, {{accent_light_alpha3}});
+    border-bottom-left-radius: 30px;
+    border-bottom-right-radius: 30px;
+    padding: 8px 16px;
+}
+
+QWidget#statusBar QLabel {
+    color: {{text_icon}};
+    font-size: 11px;
+}
+
+QLabel#authorLabel {
+    color: {{text_muted}};
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* --- Settings Dialog --- */
+QDialog#settingsDialog {
+    background: rgba(255, 252, 253, 0.98);
+    border: 2px solid rgba({{accent_rgb}}, {{accent_light_alpha7}});
+    border-radius: 26px;
+}
+
+QComboBox {
+    border: 2px solid rgba({{accent_rgb}}, {{accent_light_alpha7}});
+    border-radius: 16px;
+    padding: 8px 14px;
+    background: rgba(255, 255, 255, 0.95);
+    color: {{text_primary}};
+}
+
+QComboBox:hover {
+    border-color: rgba({{pinned_border_rgb}}, {{pinned_border_alpha3}});
+}
+
+QComboBox::drop-down {
+    border: none;
+    padding-right: 10px;
+}
+
+QCheckBox {
+    color: {{text_primary}};
+    spacing: 10px;
+}
+
+QCheckBox::indicator {
+    width: 20px;
+    height: 20px;
+    border: 2px solid rgba({{accent_rgb}}, {{accent_light_alpha7}});
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.95);
+}
+
+QCheckBox::indicator:checked {
+    background: {{checked_bg}};
+    border-color: {{checked_bg}};
+}
+
+/* --- General Push Button --- */
+QPushButton {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
+        stop:0 {{btn_gradient_start}}, stop:1 {{btn_gradient_end}});
+    color: white;
+    border: none;
+    border-radius: 16px;
+    padding: 8px 20px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+QPushButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
+        stop:0 {{btn_hover_start}}, stop:1 {{btn_hover_end}});
+}
+
+QPushButton:pressed {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
+        stop:0 {{btn_pressed_start}}, stop:1 {{btn_pressed_end}});
+}
+
+QPushButton#secondaryBtn {
+    background: rgba({{accent_rgb}}, {{secondary_btn_bg_alpha}});
+    color: {{text_secondary}};
+    border: 2px solid rgba({{accent_rgb}}, {{secondary_btn_border_alpha}});
+}
+
+QPushButton#secondaryBtn:hover {
+    background: rgba({{accent_rgb}}, {{secondary_btn_hover_alpha}});
+}
+
+/* --- Pinned Header --- */
+QLabel#pinnedHeader {
+    color: {{pinned_header_color}};
+    font-size: 12px;
+    font-weight: 600;
+    padding: 10px 16px 6px;
+}

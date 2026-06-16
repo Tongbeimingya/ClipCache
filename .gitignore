@@ -1,0 +1,35 @@
+# Build artifacts
+build/
+dist/
+*.spec.bak
+
+# Runtime data (user-specific)
+clipcache_data/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Debug tools (not needed for distribution)
+_debug_*.py
+
+# Environment
+.env
+.venv/
+venv/
