@@ -516,7 +516,7 @@ class MainWindow(QWidget):
 
         # Fallback: check resources/skins/ (source tree or bundled)
         if not img_path.exists():
-            resource_skin = get_resource_path(f"resources/skins/{filename}")
+            resource_skin = Path(get_resource_path(f"resources/skins/{filename}"))
             if resource_skin.exists():
                 img_path = resource_skin
 
