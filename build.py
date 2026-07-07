@@ -59,6 +59,8 @@ def build():
         "clipcache.search_bar",
         "clipcache.system_tray",
         "clipcache.auto_cleanup",
+        "clipcache.phrase_library",
+        "clipcache.hotkey_manager",
     ]
     for mod in hidden_imports:
         args.append(f"--hidden-import={mod}")

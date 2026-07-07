@@ -7,7 +7,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PySide6](https://img.shields.io/badge/PySide6-6.10+-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.1.0-orange)](https://github.com/Tongbeimingya/ClipCache/releases)
+[![Version](https://img.shields.io/badge/Version-3.0.0-orange)](https://github.com/Tongbeimingya/ClipCache/releases)
 
 [English](#english) · [中文](#中文)
 
@@ -20,12 +20,16 @@
 ### ✨ 功能特性
 
 - **剪贴板监控** — 实时捕获文本、图片、文件复制内容，支持截图、浏览器复制图片、微信图片等
+- **无限本地历史** — 文本、图片、文件历史默认永久保存在本机，突破系统 Win+V 条数限制
 - **历史搜索** — 基于 FTS5 全文索引的即时搜索，支持中英文混合查询
-- **置顶功能** — 重要内容一键置顶，永不过期
-- **拖拽粘贴** — 直接将历史记录拖拽到任意应用中粘贴
+- **收藏/锁定** — 重要文本一键收藏，自动清理不会覆盖或删除收藏内容
+- **截图层持续唤出** — 使用微信、飞书、系统截图等第三方截图编辑时，可按快捷键把黏黏面板强制浮到最上层，并持续保留到手动关闭
+- **常用语库** — 支持搜索、新增、编辑、删除和一行一句批量导入，常用语格式会按多行文本保留
+- **拖拽粘贴** — 可将历史文本或常用语拖到接受文本拖放的窗口
 - **悬浮球模式** — 一键收起为可爱悬浮球，不占桌面空间
-- **自动清理** — 可配置保留天数（1/3/5 天）和存储上限（默认 200MB）
+- **自动清理** — 可配置永久保存或保留 1/3/5 天，数据仅保存在本地
 - **开机自启** — 支持 Windows 开机自动启动
+- **全局快捷键** — 默认 `Alt+\`` 唤出剪贴板面板、`Ctrl+\`` 唤出常用语库，可在设置中修改
 - **多款主题** — 4 款配色方案 + 4 款可爱皮肤
   - 🩷 猫猫粉蓝 · 🦊 狐狸橙棕 · 🩵 阿拉斯加冰蓝 · 🐶 狗狗暖棕
 
@@ -47,11 +51,26 @@
 | 打开/关闭窗口 | 左键点击系统托盘图标 |
 | 搜索历史 | 在搜索框输入关键词 |
 | 复制内容 | 单击历史卡片 |
-| 拖拽粘贴 | 按住卡片拖拽到目标应用 |
-| 置顶/取消置顶 | 点击卡片上的 📌 按钮 |
+| 截图时唤出面板 | 在微信/飞书等截图编辑中按 `Alt+\`` |
+| 截图时唤出常用语库 | 在截图编辑中按 `Ctrl+\`` |
+| 连续复制到截图窗口 | 热键唤出后连续单击文本历史或常用语，再在截图文字工具中粘贴 |
+| 拖拽文本 | 按住历史卡片或常用语，拖到接受文本拖放的窗口 |
+| 收藏/取消收藏 | 点击卡片上的 📌 按钮 |
 | 删除记录 | 点击卡片上的 🗑 按钮 |
+| 打开常用语库 | 点击标题栏 💬 |
 | 收起为悬浮球 | 点击标题栏 ▁ 按钮 |
 | 设置 | 点击标题栏 ⚙ 按钮 |
+
+### 🖼 第三方截图工作流
+
+1. 先用微信、飞书、QQ 或系统截图进入截图编辑状态。
+2. 按 `Alt+\``，黏黏会像 `Win+V` 一样把历史面板浮到截图层上方；也可以按 `Ctrl+\`` 只唤出常用语库。
+3. 面板会持续停留，并用不抢焦点的方式保持在截图层上方；你可以继续操作截图工具。
+4. 连续单击历史文本或常用语，会反复复制内容，面板不会关闭或退场。
+5. 如果目标窗口接受文本拖放，也可以按住历史文本卡片或常用语拖过去。
+6. 如果截图工具不接受文本拖放，使用截图工具的文字功能后手动粘贴。
+7. 点击面板关闭按钮或再次从托盘隐藏面板，会结束本次截图粘贴会话。
+8. 常用语库是通用文本库，不限定使用场景，可批量导入回复模板、批注话术、客服话术等。
 
 ### 🔧 从源码构建
 
@@ -78,6 +97,14 @@ python build.py
 
 构建完成后，`dist/` 目录下会生成 `ClipCache.exe`。
 
+### 📦 部署说明
+
+- 开发运行：安装依赖后执行 `python -m clipcache.main`。
+- 便携打包：执行 `python build.py`，将 `dist/ClipCache.exe` 发给 Windows 10/11 用户即可运行。
+- 本地数据：首次运行会创建 `clipcache_data/`，其中包含数据库、设置和常用语库 JSON。
+- 隐私说明：项目不包含云同步、联网上传、广告 SDK；剪贴板历史和常用语库都仅保存在本机。
+- 快捷键冲突：如默认快捷键被其他软件占用，可在设置中分别修改“唤出面板”和“唤出常用语”，例如 `Alt+Q`、`Ctrl+F8`。
+
 ### 📁 项目结构
 
 ```
@@ -92,6 +119,8 @@ ClipCache/
 │   ├── settings_manager.py     # JSON 设置管理
 │   ├── system_tray.py          # 系统托盘
 │   ├── auto_cleanup.py         # 自动清理
+│   ├── phrase_library.py       # 常用语库
+│   ├── hotkey_manager.py       # Windows 全局快捷键
 │   ├── palettes.py             # 主题配色
 │   ├── utils.py                # 工具函数
 │   └── resources/              # 图标和样式
@@ -133,12 +162,16 @@ ClipCache/
 ### ✨ Features
 
 - **Clipboard Monitoring** — Real-time capture of text, images, and file copies from any app
+- **Unlimited Local History** — Save clipboard history locally without Win+V's small history limit
 - **Instant Search** — FTS5-powered full-text search with CJK support
-- **Pin Important Items** — Keep important clips pinned forever
+- **Pin Important Items** — Keep important clips locked forever
+- **Summon Over Screenshots** — Bring the floating panel above WeChat, Feishu, or system screenshot editors with a global hotkey
+- **Phrase Library** — Import reusable snippets in bulk and paste them from the floating panel
 - **Drag to Paste** — Drag history cards directly into any application
 - **Floating Ball Mode** — Collapse to a cute draggable ball that stays on top
-- **Auto Cleanup** — Configurable retention (1/3/5 days) and storage cap (default 200MB)
+- **Auto Cleanup** — Configurable forever/1/3/5-day retention
 - **Auto Start** — Windows startup support
+- **Global Hotkeys** — Default `Alt+\`` summons the panel and `Ctrl+\`` summons the phrase library
 - **4 Themes** — 🩷 Cat Pink · 🦊 Fox Orange · 🩵 Alaskan Blue · 🐶 Dog Brown
 
 ### 📦 Download

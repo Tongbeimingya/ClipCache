@@ -343,6 +343,119 @@ QDialog#settingsDialog {
     border-radius: 26px;
 }
 
+QDialog#phraseLibraryDialog {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+        stop:0 {{bg1}}, stop:0.55 {{bg2}}, stop:1 {{bg4}});
+    border: 1px solid rgba({{accent_rgb}}, {{accent_light_alpha8}});
+    border-radius: 10px;
+}
+
+QLabel#phraseTitle {
+    color: {{text_primary}};
+    font-size: 15px;
+    font-weight: 700;
+    padding: 0 4px 2px 4px;
+}
+
+QDialog#phraseLibraryDialog QListWidget {
+    border: 1px solid rgba({{accent_rgb}}, {{accent_light_alpha7}});
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.9);
+    padding: 5px;
+    color: {{text_primary}};
+    outline: none;
+}
+
+QDialog#phraseLibraryDialog QListWidget::item {
+    padding: 7px;
+    border-radius: 6px;
+    color: {{text_primary}};
+    border: 1px solid transparent;
+}
+
+QDialog#phraseLibraryDialog QListWidget::item:hover {
+    background: rgba({{accent_rgb}}, {{accent_light_alpha2}});
+    border: 1px solid rgba({{accent_rgb}}, {{accent_light_alpha6}});
+    color: {{text_primary}};
+}
+
+QDialog#phraseLibraryDialog QListWidget::item:selected {
+    background: rgba({{accent_rgb}}, {{accent_light_alpha4}});
+    border: 1px solid {{accent_dark}};
+    color: {{text_primary}};
+    outline: none;
+}
+
+QDialog#phraseLibraryDialog QScrollBar:horizontal {
+    height: 0px;
+    background: transparent;
+}
+
+QDialog#phraseLibraryDialog QScrollBar:vertical {
+    width: 9px;
+    background: rgba({{accent_rgb}}, {{accent_light_alpha1}});
+    border: none;
+    border-radius: 5px;
+    margin: 6px 2px 6px 2px;
+}
+
+QDialog#phraseLibraryDialog QScrollBar::handle:vertical {
+    background: rgba({{accent_rgb}}, {{accent_light_alpha7}});
+    border-radius: 5px;
+    min-height: 28px;
+}
+
+QDialog#phraseLibraryDialog QScrollBar::handle:vertical:hover {
+    background: {{accent_mid}};
+}
+
+QDialog#phraseLibraryDialog QScrollBar::add-line:vertical,
+QDialog#phraseLibraryDialog QScrollBar::sub-line:vertical {
+    height: 0px;
+    background: transparent;
+}
+
+QDialog#phraseLibraryDialog QScrollBar::add-page:vertical,
+QDialog#phraseLibraryDialog QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QDialog#phraseLibraryDialog QTextEdit,
+QDialog#phraseLibraryDialog QLineEdit {
+    border: 1px solid rgba({{accent_rgb}}, {{accent_light_alpha7}});
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.92);
+    color: {{text_primary}};
+    padding: 6px 8px;
+    selection-background-color: {{checked_bg}};
+    selection-color: {{text_primary}};
+}
+
+QDialog#phraseLibraryDialog QTextEdit:focus,
+QDialog#phraseLibraryDialog QLineEdit:focus {
+    border-color: {{accent_dark}};
+}
+
+QDialog#phraseLibraryDialog QPushButton {
+    background: rgba(255, 255, 255, 0.88);
+    color: {{text_primary}};
+    border: 1px solid rgba({{accent_rgb}}, {{accent_light_alpha7}});
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QDialog#phraseLibraryDialog QPushButton:hover {
+    background: rgba({{accent_rgb}}, {{accent_light_alpha3}});
+    border-color: {{accent_mid}};
+}
+
+QDialog#phraseLibraryDialog QPushButton:pressed {
+    background: rgba({{accent_rgb}}, {{accent_light_alpha5}});
+    border-color: {{accent_dark}};
+}
+
 QComboBox {
     border: 2px solid rgba({{accent_rgb}}, {{accent_light_alpha7}});
     border-radius: 16px;
@@ -382,12 +495,12 @@ QCheckBox::indicator:checked {
 QPushButton {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
         stop:0 {{btn_gradient_start}}, stop:1 {{btn_gradient_end}});
-    color: white;
-    border: none;
-    border-radius: 16px;
-    padding: 8px 20px;
+    color: {{text_primary}};
+    border: 1px solid rgba({{accent_rgb}}, 0.65);
+    border-radius: 10px;
+    padding: 6px 14px;
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 600;
 }
 
 QPushButton:hover {

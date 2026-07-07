@@ -13,6 +13,7 @@ class AutoCleanup(QObject):
 
     - Removes entries older than the configured retention period
     - Enforces the total storage cap by removing oldest non-pinned entries
+    - Skips both rules when settings use 0 (unlimited / forever)
     """
 
     cleanup_completed = Signal(int)  # Emitted with number of entries removed
@@ -36,12 +37,17 @@ class AutoCleanup(QObject):
 
         # 1. Retention-based cleanup
         retention_days = self._settings.get_retention_days()
-        cutoff_ms = int((time.time() - retention_days * 86400) * 1000)
-        removed = self._store.delete_older_than(cutoff_ms)
-        total_removed += removed
+        if retention_days > 0:
+            cutoff_ms = int((time.time() - retention_days * 86400) * 1000)
+            removed = self._store.delete_older_than(cutoff_ms)
+            total_removed += removed
 
         # 2. Storage cap enforcement (batch delete for efficiency)
         max_bytes = self._settings.get_storage_cap_bytes()
+        if max_bytes <= 0:
+            if total_removed > 0:
+                self.cleanup_completed.emit(total_removed)
+            return
         current_size = self._store.get_total_size_bytes()
 
         while current_size > max_bytes:

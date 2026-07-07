@@ -2,11 +2,11 @@
 
 
 a = Analysis(
-    ['e:\\File\\Project\\spates\\launcher.py'],
-    pathex=['e:\\File\\Project\\spates'],
+    ['E:\\File\\Project\\spates\\launcher.py'],
+    pathex=['E:\\File\\Project\\spates'],
     binaries=[],
-    datas=[('e:\\File\\Project\\spates\\clipcache\\resources\\styles', 'resources/styles'), ('e:\\File\\Project\\spates\\dist\\clipcache_data\\ball.png', 'clipcache_data')],
-    hiddenimports=['PySide6.QtCore', 'PySide6.QtGui', 'PySide6.QtWidgets', 'shiboken6', 'clipcache', 'clipcache.main', 'clipcache.utils', 'clipcache.settings_manager', 'clipcache.history_store', 'clipcache.clipboard_monitor', 'clipcache.main_window', 'clipcache.history_card', 'clipcache.search_bar', 'clipcache.system_tray', 'clipcache.auto_cleanup', 'clipcache.version'],
+    datas=[('E:\\File\\Project\\spates\\clipcache\\resources\\styles', 'resources/styles'), ('E:\\File\\Project\\spates\\clipcache\\resources\\skins\\alasijiaball.png', 'clipcache_data'), ('E:\\File\\Project\\spates\\clipcache\\resources\\skins\\ball.png', 'clipcache_data'), ('E:\\File\\Project\\spates\\clipcache\\resources\\skins\\dogball.png', 'clipcache_data'), ('E:\\File\\Project\\spates\\clipcache\\resources\\skins\\foxball.png', 'clipcache_data')],
+    hiddenimports=['PySide6.QtCore', 'PySide6.QtGui', 'PySide6.QtWidgets', 'shiboken6', 'clipcache', 'clipcache.main', 'clipcache.utils', 'clipcache.settings_manager', 'clipcache.history_store', 'clipcache.clipboard_monitor', 'clipcache.main_window', 'clipcache.history_card', 'clipcache.search_bar', 'clipcache.system_tray', 'clipcache.auto_cleanup', 'clipcache.phrase_library', 'clipcache.hotkey_manager'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -35,5 +35,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['e:\\File\\Project\\spates\\clipcache\\resources\\icons\\app.ico'],
+    icon=['E:\\File\\Project\\spates\\clipcache\\resources\\icons\\app.ico'],
 )

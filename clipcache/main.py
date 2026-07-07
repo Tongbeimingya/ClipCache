@@ -37,6 +37,8 @@ from .clipboard_monitor import ClipboardMonitor
 from .main_window import MainWindow
 from .system_tray import SystemTray
 from .auto_cleanup import AutoCleanup
+from .phrase_library import PhraseLibrary
+from .hotkey_manager import GlobalHotkeyManager
 
 
 def check_single_instance() -> QSharedMemory | None:
@@ -97,6 +99,7 @@ def main():
     # Initialize components
     settings = SettingsManager()
     store = HistoryStore()
+    phrase_library = PhraseLibrary()
     # Mutable container to allow closure to reference window after it's created
     _state = {'window': None}
     def on_new_clipboard(content: dict):
@@ -116,8 +119,26 @@ def main():
     monitor = ClipboardMonitor(on_content=on_new_clipboard)
 
     # Create main window
-    window = MainWindow(store, settings, monitor)
+    window = MainWindow(store, settings, monitor, phrase_library=phrase_library)
     _state['window'] = window
+
+    hotkeys = GlobalHotkeyManager()
+
+    def register_hotkeys():
+        hotkeys.register_many({
+            'panel': settings.get_hotkey_panel(),
+            'phrases': settings.get_hotkey_phrases(),
+        })
+
+    def on_hotkey(action: str):
+        if action == 'panel':
+            window.summon_panel()
+        elif action == 'phrases':
+            window.summon_phrase_library()
+
+    hotkeys.activated.connect(on_hotkey)
+    window.hotkeys_changed.connect(register_hotkeys)
+    register_hotkeys()
 
     # Create system tray
     tray = SystemTray(window, app, settings)

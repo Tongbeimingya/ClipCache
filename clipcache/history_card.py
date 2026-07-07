@@ -205,7 +205,7 @@ class HistoryCard(QFrame):
         pin_icon = "📌" if is_pinned else "📍"
         self._pin_btn = QPushButton(pin_icon)
         self._pin_btn.setObjectName("pinBtn")
-        self._pin_btn.setToolTip("取消置顶" if is_pinned else "置顶")
+        self._pin_btn.setToolTip("取消收藏" if is_pinned else "收藏/锁定")
         self._pin_btn.setProperty("pinned", "true" if is_pinned else "false")
         self._pin_btn.setFixedSize(28, 28)
         self._pin_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -429,6 +429,7 @@ class HistoryCard(QFrame):
                     try:
                         full_text = content_bytes.decode('utf-8', errors='replace')
                         mime_data.setText(full_text)
+                        mime_data.setData("text/plain;charset=utf-8", full_text.encode("utf-8"))
                         # Don't set HTML — most apps prefer plain text; setting
                         # both can confuse paste in some apps.
                     except Exception:
@@ -504,7 +505,7 @@ class HistoryCard(QFrame):
         self.entry['pinned'] = pinned
         pin_icon = "📌" if pinned else "📍"
         self._pin_btn.setText(pin_icon)
-        self._pin_btn.setToolTip("取消置顶" if pinned else "置顶")
+        self._pin_btn.setToolTip("取消收藏" if pinned else "收藏/锁定")
         self._pin_btn.setProperty("pinned", "true" if pinned else "false")
         self.setProperty("pinned", "true" if pinned else "false")
 

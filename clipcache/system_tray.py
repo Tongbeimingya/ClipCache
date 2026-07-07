@@ -59,6 +59,12 @@ class SystemTray(QSystemTrayIcon):
 
         self._menu.addSeparator()
 
+        phrases_action = QAction("常用语库", self._menu)
+        phrases_action.triggered.connect(self._main_window.show_phrase_library)
+        self._menu.addAction(phrases_action)
+
+        self._menu.addSeparator()
+
         settings_action = QAction("设置...", self._menu)
         settings_action.triggered.connect(self._show_settings)
         self._menu.addAction(settings_action)
@@ -84,7 +90,10 @@ class SystemTray(QSystemTrayIcon):
     def _toggle_window(self):
         """Toggle main window visibility."""
         if self._main_window.isVisible():
-            self._main_window.hide()
+            if hasattr(self._main_window, "end_paste_session"):
+                self._main_window.end_paste_session()
+            else:
+                self._main_window.hide()
         else:
             self._main_window.show()
             self._main_window.raise_()

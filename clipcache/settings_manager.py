@@ -12,14 +12,16 @@ from typing import Any
 from .utils import ensure_data_dir
 
 DEFAULT_SETTINGS = {
-    "retention_days": 3,        # 1, 3, or 5
-    "storage_cap_mb": 200,      # Total storage cap in MB
+    "retention_days": 0,        # 0 = forever; otherwise 1, 3, or 5
+    "storage_cap_mb": 0,        # 0 = unlimited local storage
     "window_x": None,           # Last window X position (None = default)
     "window_y": None,           # Last window Y position (None = default)
     "autostart": False,         # Auto-start with Windows
     "theme": "light_blue",
     "skin": "cat",              # "cat" | "fox" | "alaskan" | "dog"
     "color_scheme": "cat",      # "cat" | "fox" | "alaskan" | "dog"
+    "hotkey_panel": "Alt+`",
+    "hotkey_phrases": "Ctrl+`",
 }
 
 _VALID_SKINS = ("cat", "fox", "alaskan", "dog")
@@ -45,6 +47,9 @@ class SettingsManager:
                 for key, value in loaded.items():
                     if key in DEFAULT_SETTINGS:
                         self._settings[key] = value
+                if self._settings.get("hotkey_panel") == "Ctrl+Alt+V":
+                    self._settings["hotkey_panel"] = DEFAULT_SETTINGS["hotkey_panel"]
+                    self._save()
             except (json.JSONDecodeError, OSError):
                 # Corrupted settings file, use defaults
                 pass
@@ -76,22 +81,23 @@ class SettingsManager:
 
     def get_retention_days(self) -> int:
         """Get retention period in days."""
-        return self._settings.get("retention_days", 3)
+        return self._settings.get("retention_days", 0)
 
     def set_retention_days(self, days: int):
-        """Set retention period (1, 3, or 5)."""
-        if not isinstance(days, int) or days not in (1, 3, 5):
-            raise ValueError(f"retention_days must be 1, 3, or 5, got {days}")
+        """Set retention period (0, 1, 3, or 5)."""
+        if not isinstance(days, int) or days not in (0, 1, 3, 5):
+            raise ValueError(f"retention_days must be 0, 1, 3, or 5, got {days}")
         self.set("retention_days", days)
 
     def get_storage_cap_bytes(self) -> int:
         """Get storage cap in bytes."""
-        return self._settings.get("storage_cap_mb", 200) * 1024 * 1024
+        mb = self._settings.get("storage_cap_mb", 0)
+        return 0 if mb <= 0 else mb * 1024 * 1024
 
     def set_storage_cap_mb(self, mb: int):
         """Set storage cap in megabytes."""
-        if not isinstance(mb, int) or mb < 10 or mb > 2048:
-            raise ValueError(f"storage_cap_mb must be between 10 and 2048, got {mb}")
+        if not isinstance(mb, int) or (mb != 0 and (mb < 10 or mb > 2048)):
+            raise ValueError(f"storage_cap_mb must be 0 or between 10 and 2048, got {mb}")
         self.set("storage_cap_mb", mb)
 
     def get_autostart(self) -> bool:
@@ -129,3 +135,19 @@ class SettingsManager:
         """Set the color scheme."""
         if scheme in _VALID_SCHEMES:
             self.set("color_scheme", scheme)
+
+    def get_hotkey_panel(self) -> str:
+        """Get the global panel summon hotkey."""
+        return self._settings.get("hotkey_panel", "Alt+`")
+
+    def set_hotkey_panel(self, hotkey: str):
+        """Set the global panel toggle hotkey."""
+        self.set("hotkey_panel", hotkey.strip())
+
+    def get_hotkey_phrases(self) -> str:
+        """Get the global phrase library summon hotkey."""
+        return self._settings.get("hotkey_phrases", "Ctrl+`")
+
+    def set_hotkey_phrases(self, hotkey: str):
+        """Set the global phrase library hotkey."""
+        self.set("hotkey_phrases", hotkey.strip())

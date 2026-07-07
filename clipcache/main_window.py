@@ -1,17 +1,19 @@
 """Main floating window for ClipCache — frosted glass cute design."""
 
 import sys
+import ctypes
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QPoint, QPointF
+from PySide6.QtCore import Qt, QTimer, QPoint, QPointF, Signal, QMimeData, QRect, QSize
 from PySide6.QtGui import (
     QMouseEvent, QKeyEvent, QFont, QPainter, QColor, QPen, QBrush,
-    QLinearGradient, QPainterPath, QPolygonF, QPixmap
+    QLinearGradient, QPainterPath, QPolygonF, QPixmap, QDrag, QFontMetrics
 )
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QScrollArea, QFrame, QApplication, QDialog,
-    QDialogButtonBox, QComboBox, QCheckBox, QFormLayout, QSizePolicy
+    QDialogButtonBox, QComboBox, QCheckBox, QFormLayout, QSizePolicy,
+    QListWidget, QListWidgetItem, QTextEdit, QLineEdit, QAbstractItemView
 )
 
 from .search_bar import SearchBar
@@ -19,6 +21,7 @@ from .history_card import HistoryCard
 from .utils import format_bytes
 from .palettes import SKIN_LABELS, SCHEME_LABELS
 from .version import __version__
+from .phrase_library import PhraseLibrary
 
 # Window dimensions
 WINDOW_W = 330
@@ -34,7 +37,7 @@ class SettingsDialog(QDialog):
         self._main_window = parent
         self.setObjectName("settingsDialog")
         self.setWindowTitle("设置 · 黏黏 ClipCache")
-        self.setFixedSize(340, 360)
+        self.setFixedSize(400, 430)
         self.setWindowFlags(
             Qt.WindowType.Dialog |
             Qt.WindowType.WindowCloseButtonHint |
@@ -69,6 +72,7 @@ class SettingsDialog(QDialog):
 
         # Retention days
         self._retention_combo = QComboBox()
+        self._retention_combo.addItem("永久保存", 0)
         self._retention_combo.addItem("1 天", 1)
         self._retention_combo.addItem("3 天 (推荐)", 3)
         self._retention_combo.addItem("5 天", 5)
@@ -83,6 +87,14 @@ class SettingsDialog(QDialog):
         self._autostart_check = QCheckBox("开机自动启动")
         self._autostart_check.setChecked(self._settings.get_autostart())
         layout.addRow("", self._autostart_check)
+
+        self._panel_hotkey = QLineEdit(self._settings.get_hotkey_panel())
+        self._panel_hotkey.setPlaceholderText("例如 Alt+`")
+        layout.addRow("唤出面板：", self._panel_hotkey)
+
+        self._phrases_hotkey = QLineEdit(self._settings.get_hotkey_phrases())
+        self._phrases_hotkey.setPlaceholderText("例如 Ctrl+`")
+        layout.addRow("唤出常用语：", self._phrases_hotkey)
 
         # Buttons
         button_box = QDialogButtonBox(
@@ -108,6 +120,8 @@ class SettingsDialog(QDialog):
 
         self._settings.set_skin(new_skin)
         self._settings.set_color_scheme(new_scheme)
+        self._settings.set_hotkey_panel(self._panel_hotkey.text())
+        self._settings.set_hotkey_phrases(self._phrases_hotkey.text())
 
         if autostart_changed:
             self._settings.set_autostart(new_autostart)
@@ -120,23 +134,252 @@ class SettingsDialog(QDialog):
                 self._main_window.reload_theme()
             if skin_changed:
                 self._main_window._rebuild_floating_ball()
+            self._main_window.hotkeys_changed.emit()
 
         self.accept()
+
+
+class DraggablePhraseList(QListWidget):
+    """List widget whose rows can be dragged as plain text."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setDragEnabled(True)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
+        self.setDefaultDropAction(Qt.DropAction.CopyAction)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.setAlternatingRowColors(False)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setWordWrap(True)
+        self.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setUniformItemSizes(False)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._refresh_item_heights()
+
+    def _refresh_item_heights(self):
+        width = max(120, self.viewport().width() - 18)
+        metrics = QFontMetrics(self.font())
+        for index in range(self.count()):
+            item = self.item(index)
+            if item is None:
+                continue
+            text_rect = metrics.boundingRect(
+                QRect(0, 0, width, 2000),
+                Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft,
+                item.text()
+            )
+            item.setSizeHint(QSize(width, max(44, text_rect.height() + 22)))
+
+    def startDrag(self, supportedActions):
+        item = self.currentItem()
+        if item is None:
+            return
+        text = item.text()
+        if not text.strip():
+            return
+
+        mime = QMimeData()
+        mime.setText(text)
+        mime.setData("text/plain;charset=utf-8", text.encode("utf-8"))
+
+        drag = QDrag(self)
+        drag.setMimeData(mime)
+        pixmap = self.viewport().grab(self.visualItemRect(item))
+        if pixmap.width() > 240:
+            pixmap = pixmap.scaledToWidth(240, Qt.TransformationMode.SmoothTransformation)
+        drag.setPixmap(pixmap)
+        drag.setHotSpot(QPoint(min(24, pixmap.width() // 2), min(18, pixmap.height() // 2)))
+        drag.exec(Qt.DropAction.CopyAction)
+
+
+class PhraseLibraryDialog(QDialog):
+    """Phrase library dialog for reusable text snippets."""
+
+    insert_requested = Signal(str)
+    user_closed = Signal()
+
+    def __init__(self, library: PhraseLibrary, parent=None):
+        super().__init__(parent)
+        self._library = library
+        self.keep_alive_callback = None
+        self._allow_close = False
+        self._closed_by_user = False
+        self.setObjectName("phraseLibraryDialog")
+        self.setWindowTitle("常用语库")
+        self.resize(380, 500)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        self.setWindowFlags(
+            Qt.WindowType.Window |
+            Qt.WindowType.Tool |
+            Qt.WindowType.WindowStaysOnTopHint |
+            Qt.WindowType.WindowCloseButtonHint |
+            Qt.WindowType.WindowTitleHint
+        )
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(8)
+
+        header = QLabel("常用语")
+        header.setObjectName("phraseTitle")
+        layout.addWidget(header)
+
+        self._search = QLineEdit()
+        self._search.setPlaceholderText("搜索常用语...")
+        self._search.textChanged.connect(lambda _: self._reload())
+        layout.addWidget(self._search)
+
+        self._list = DraggablePhraseList()
+        self._list.itemClicked.connect(lambda _: self._insert_selected())
+        self._list.itemDoubleClicked.connect(lambda _: self._insert_selected())
+        self._list.itemSelectionChanged.connect(self._load_selected_to_editor)
+        layout.addWidget(self._list, stretch=1)
+
+        btn_row = QHBoxLayout()
+        btn_save = QPushButton("保存")
+        btn_save.clicked.connect(self._save_editor_text)
+        btn_delete = QPushButton("删除")
+        btn_delete.clicked.connect(self._delete_selected)
+        btn_row.addWidget(btn_save)
+        btn_row.addWidget(btn_delete)
+        layout.addLayout(btn_row)
+
+        self._editor = QTextEdit()
+        self._editor.setPlaceholderText("输入新常用语，或编辑当前选中的常用语")
+        self._editor.setFixedHeight(70)
+        layout.addWidget(self._editor)
+
+        self._bulk_text = QTextEdit()
+        self._bulk_text.setPlaceholderText("批量导入：一行一句")
+        self._bulk_text.setFixedHeight(72)
+        layout.addWidget(self._bulk_text)
+
+        bottom_row = QHBoxLayout()
+        add_btn = QPushButton("新增")
+        add_btn.clicked.connect(self._add_editor_text)
+        import_btn = QPushButton("批量导入")
+        import_btn.clicked.connect(self._import_bulk)
+        clear_btn = QPushButton("清空输入")
+        clear_btn.clicked.connect(lambda: (self._editor.clear(), self._bulk_text.clear()))
+        bottom_row.addWidget(add_btn)
+        bottom_row.addWidget(import_btn)
+        bottom_row.addWidget(clear_btn)
+        layout.addLayout(bottom_row)
+
+        self._reload()
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        if self.keep_alive_callback is not None and not self._allow_close and not self._closed_by_user:
+            QTimer.singleShot(0, self.keep_alive_callback)
+
+    def closeEvent(self, event):
+        self._allow_close = True
+        self._closed_by_user = True
+        self.keep_alive_callback = None
+        self.user_closed.emit()
+        super().closeEvent(event)
+
+    def show_for_session(self):
+        self._allow_close = False
+        self._closed_by_user = False
+        self.show()
+
+    def was_closed_by_user(self) -> bool:
+        return self._closed_by_user
+
+    def _reload(self):
+        self._list.clear()
+        keyword = self._search.text().strip() if hasattr(self, "_search") else ""
+        for item in self._library.all():
+            text = item.get("text", "")
+            if keyword and keyword not in text:
+                continue
+            row = QListWidgetItem(text)
+            row.setData(Qt.ItemDataRole.UserRole, item.get("uuid"))
+            row.setToolTip("可双击插入，也可拖拽到支持文本的窗口")
+            row.setFlags(row.flags() | Qt.ItemFlag.ItemIsDragEnabled)
+            self._list.addItem(row)
+        self._list.doItemsLayout()
+        self._list._refresh_item_heights()
+
+    def _selected_item(self) -> QListWidgetItem | None:
+        items = self._list.selectedItems()
+        return items[0] if items else None
+
+    def _insert_selected(self):
+        item = self._selected_item()
+        if item is not None:
+            self.insert_requested.emit(item.text())
+            return
+        text = self._editor.toPlainText()
+        if text.strip():
+            self.insert_requested.emit(text)
+
+    def _delete_selected(self):
+        item = self._selected_item()
+        if item is None:
+            return
+        phrase_uuid = item.data(Qt.ItemDataRole.UserRole)
+        if self._library.delete(phrase_uuid):
+            self._editor.clear()
+            self._reload()
+
+    def _load_selected_to_editor(self):
+        item = self._selected_item()
+        if item is not None:
+            self._editor.setPlainText(item.text())
+
+    def _add_editor_text(self):
+        text = self._editor.toPlainText()
+        if self._library.add(text):
+            self._editor.clear()
+            self._reload()
+
+    def _save_editor_text(self):
+        item = self._selected_item()
+        text = self._editor.toPlainText()
+        if item is not None:
+            phrase_uuid = item.data(Qt.ItemDataRole.UserRole)
+            if self._library.update(phrase_uuid, text):
+                self._reload()
+            return
+        self._add_editor_text()
+
+    def _import_bulk(self):
+        raw = self._bulk_text.toPlainText()
+        self._library.import_bulk(raw)
+        self._bulk_text.clear()
+        self._reload()
 
 
 class MainWindow(QWidget):
     """The main floating window — frosted glass, compact, cute."""
 
-    def __init__(self, store, settings, monitor, parent=None):
+    hotkeys_changed = Signal()
+
+    def __init__(self, store, settings, monitor, phrase_library=None, parent=None):
         super().__init__(parent)
         self._store = store
         self._settings = settings
         self._monitor = monitor
+        self._phrase_library = phrase_library or PhraseLibrary()
         self._cards: list[HistoryCard] = []
         self._drag_pos: QPoint | None = None
         self._scroll = None
         self._current_search: str = ""
         self._floating_ball: QWidget | None = None  # floating ball widget
+        self._phrase_dialog: PhraseLibraryDialog | None = None
+        self._paste_target_hwnd = None
+        self._summoned_for_paste = False
+        self._session_keep_main_visible = True
+        self._manual_hide_requested = False
+        self._paste_session_timer = QTimer(self)
+        self._paste_session_timer.setInterval(80)
+        self._paste_session_timer.timeout.connect(self._keep_session_windows_topmost)
         self._is_ball_mode = False
         self._refreshing = False  # Guard against nested refresh_card_list calls
         self._focused_card = None  # Currently focused card for keyboard nav
@@ -147,11 +390,12 @@ class MainWindow(QWidget):
 
         # Semi-transparent frameless always-on-top window
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setWindowFlags(
+            Qt.WindowType.Window |
             Qt.WindowType.FramelessWindowHint |
-            Qt.WindowType.WindowStaysOnTopHint |
-            Qt.WindowType.Tool
+            Qt.WindowType.WindowStaysOnTopHint
         )
 
         self._setup_ui()
@@ -206,6 +450,14 @@ class MainWindow(QWidget):
 
         title_layout.addStretch()
 
+        btn_phrases = QPushButton()
+        btn_phrases.setText("💬")
+        btn_phrases.setToolTip("常用语库")
+        btn_phrases.setFixedSize(26, 26)
+        btn_phrases.setObjectName("titleBtn")
+        btn_phrases.clicked.connect(self.show_phrase_library)
+        title_layout.addWidget(btn_phrases)
+
         # Settings
         btn_settings = QPushButton()
         btn_settings.setText("⚙")
@@ -230,7 +482,7 @@ class MainWindow(QWidget):
         btn_close.setToolTip("关闭窗口")
         btn_close.setFixedSize(26, 26)
         btn_close.setObjectName("titleBtn")
-        btn_close.clicked.connect(self.hide)
+        btn_close.clicked.connect(self.end_paste_session)
         title_layout.addWidget(btn_close)
 
         central_layout.addWidget(title_bar)
@@ -259,7 +511,7 @@ class MainWindow(QWidget):
         self._card_layout.addStretch()
 
         # Pinned section indicator
-        self._pinned_header = QLabel("📌 已置顶")
+        self._pinned_header = QLabel("📌 已收藏")
         self._pinned_header.setStyleSheet(
             "color: rgba(255, 143, 0, 180); font-size: 11px; font-weight: 600; "
             "padding: 6px 14px 2px 14px; background: transparent;"
@@ -312,6 +564,8 @@ class MainWindow(QWidget):
     def reload_theme(self):
         """Reload the QSS theme with current color scheme. Called after settings change."""
         self._apply_theme()
+        if self._phrase_dialog is not None:
+            self._phrase_dialog.setStyleSheet(self.styleSheet())
 
     # --- Window dragging ---
 
@@ -326,6 +580,18 @@ class MainWindow(QWidget):
 
     def _title_release(self, event: QMouseEvent):
         self._drag_pos = None
+
+    def hideEvent(self, event):
+        """Keep the panel alive during screenshot paste sessions."""
+        super().hideEvent(event)
+        if self._summoned_for_paste and not self._manual_hide_requested:
+            QTimer.singleShot(0, self._restore_session_panel)
+
+    def _restore_session_panel(self):
+        if not self._summoned_for_paste:
+            return
+        self.show()
+        self._set_topmost_no_activate(self)
 
     def save_position(self):
         """Save window position for next launch."""
@@ -343,6 +609,184 @@ class MainWindow(QWidget):
         dialog.exec()
         self.refresh_card_list()
         self._update_status()
+
+    def show_phrase_library(self):
+        """Open the reusable phrase library."""
+        if self._phrase_dialog is None:
+            self._phrase_dialog = PhraseLibraryDialog(self._phrase_library, None)
+            self._phrase_dialog.insert_requested.connect(self.copy_or_paste_text)
+            self._phrase_dialog.user_closed.connect(self._on_phrase_dialog_user_closed)
+            self._phrase_dialog.destroyed.connect(lambda: setattr(self, "_phrase_dialog", None))
+            self._phrase_dialog.setStyleSheet(self.styleSheet())
+        self._phrase_dialog.keep_alive_callback = self._restore_phrase_dialog_if_needed
+        self._phrase_dialog.show_for_session()
+        if self._summoned_for_paste:
+            self._set_topmost_no_activate(self._phrase_dialog)
+        else:
+            self._raise_window_to_top(self._phrase_dialog)
+
+    def _restore_phrase_dialog_if_needed(self):
+        if not self._summoned_for_paste or self._phrase_dialog is None:
+            return
+        if self._phrase_dialog.was_closed_by_user():
+            return
+        self._phrase_dialog.show_for_session()
+        self._set_topmost_no_activate(self._phrase_dialog)
+
+    def _on_phrase_dialog_user_closed(self):
+        if self._summoned_for_paste and not self._session_keep_main_visible:
+            self._summoned_for_paste = False
+            self._session_keep_main_visible = True
+            self._paste_target_hwnd = None
+            self._paste_session_timer.stop()
+
+    def copy_or_paste_text(self, text: str) -> bool:
+        """Copy text and keep the screenshot paste panel visible."""
+        text = text or ""
+        if not text.strip():
+            return False
+        clipboard = QApplication.clipboard()
+        if clipboard is not None:
+            clipboard.setText(text)
+            if self._summoned_for_paste:
+                self._keep_panel_visible()
+                self._show_toast("已复制，可手动粘贴")
+            else:
+                self._show_toast("已复制")
+            return True
+        return False
+
+    def end_paste_session(self):
+        """End the current screenshot paste session and hide the panel."""
+        self._manual_hide_requested = True
+        self._summoned_for_paste = False
+        self._session_keep_main_visible = True
+        self._paste_target_hwnd = None
+        self._paste_session_timer.stop()
+        self.hide()
+        QTimer.singleShot(0, lambda: setattr(self, "_manual_hide_requested", False))
+
+    def summon_panel(self):
+        """Show the panel above third-party screenshot editors."""
+        hwnd = self._get_foreground_hwnd()
+        if hwnd:
+            self._paste_target_hwnd = hwnd
+        self._manual_hide_requested = False
+        self._summoned_for_paste = True
+        self._session_keep_main_visible = True
+        if self._is_ball_mode and self._floating_ball is not None:
+            self._expand_from_ball()
+        self.show()
+        self.refresh_card_list(search_query=self._current_search)
+        self._raise_window_to_top(self)
+        self._set_topmost_no_activate(self)
+        if not self._paste_session_timer.isActive():
+            self._paste_session_timer.start()
+        self._show_toast("已唤出，可点选或拖拽")
+
+    def summon_phrase_library(self):
+        """Show only the phrase library above third-party screenshot editors."""
+        hwnd = self._get_foreground_hwnd()
+        if hwnd:
+            self._paste_target_hwnd = hwnd
+        self._manual_hide_requested = False
+        self._summoned_for_paste = True
+        self._session_keep_main_visible = self.isVisible() and not self._is_ball_mode
+        self.show_phrase_library()
+        if not self._paste_session_timer.isActive():
+            self._paste_session_timer.start()
+
+    def toggle_panel_visibility(self):
+        """Show or hide the floating clipboard panel from tray/menu."""
+        if self.isVisible():
+            self.end_paste_session()
+        else:
+            self.summon_panel()
+
+    def _get_foreground_hwnd(self):
+        if sys.platform != "win32":
+            return None
+        try:
+            hwnd = ctypes.windll.user32.GetForegroundWindow()
+            own = int(self.winId())
+            if hwnd and hwnd != own:
+                return hwnd
+        except Exception:
+            pass
+        return None
+
+    def _raise_window_to_top(self, widget):
+        widget.show()
+        widget.raise_()
+        widget.activateWindow()
+        if sys.platform != "win32":
+            return
+        try:
+            hwnd = int(widget.winId())
+            HWND_TOPMOST = -1
+            SWP_NOMOVE = 0x0002
+            SWP_NOSIZE = 0x0001
+            SWP_SHOWWINDOW = 0x0040
+            ctypes.windll.user32.SetWindowPos(
+                hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW
+            )
+            ctypes.windll.user32.BringWindowToTop(hwnd)
+            ctypes.windll.user32.SetForegroundWindow(hwnd)
+        except Exception:
+            pass
+
+    def _set_topmost_no_activate(self, widget):
+        """Keep a window above screenshot overlays without stealing focus."""
+        if widget is None or not widget.isVisible() or sys.platform != "win32":
+            return
+        try:
+            hwnd = int(widget.winId())
+            GWL_EXSTYLE = -20
+            WS_EX_TOPMOST = 0x00000008
+            WS_EX_TOOLWINDOW = 0x00000080
+            WS_EX_NOACTIVATE = 0x08000000
+            HWND_TOPMOST = -1
+            SWP_NOMOVE = 0x0002
+            SWP_NOSIZE = 0x0001
+            SWP_NOACTIVATE = 0x0010
+            SWP_SHOWWINDOW = 0x0040
+            SWP_FRAMECHANGED = 0x0020
+            get_window_long = ctypes.windll.user32.GetWindowLongW
+            set_window_long = ctypes.windll.user32.SetWindowLongW
+            ex_style = get_window_long(hwnd, GWL_EXSTYLE)
+            ex_style |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+            set_window_long(hwnd, GWL_EXSTYLE, ex_style)
+            flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW
+            ctypes.windll.user32.SetWindowPos(
+                hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                flags | SWP_FRAMECHANGED
+            )
+        except Exception:
+            pass
+
+    def _keep_session_windows_topmost(self):
+        """During screenshot sessions, keep panels visible without taking focus."""
+        if not self._summoned_for_paste:
+            self._paste_session_timer.stop()
+            return
+        if self._session_keep_main_visible and not self.isVisible():
+            self.show()
+        if self.isVisible():
+            self._set_topmost_no_activate(self)
+        if self._phrase_dialog is not None and not self._phrase_dialog.was_closed_by_user():
+            if not self._phrase_dialog.isVisible():
+                self._phrase_dialog.show_for_session()
+            self._set_topmost_no_activate(self._phrase_dialog)
+
+    def _keep_panel_visible(self):
+        if self._summoned_for_paste:
+            self._keep_session_windows_topmost()
+            return
+        if self.isVisible():
+            self._raise_window_to_top(self)
+        if self._phrase_dialog is not None and self._phrase_dialog.isVisible():
+            self._raise_window_to_top(self._phrase_dialog)
 
     # --- Keyboard shortcuts ---
 
@@ -452,10 +896,16 @@ class MainWindow(QWidget):
         else:
             ball_pos = self.pos() + QPoint(self.width() - 80, 10)
 
+        self._manual_hide_requested = True
+        self._summoned_for_paste = False
+        self._session_keep_main_visible = True
+        self._paste_target_hwnd = None
+        self._paste_session_timer.stop()
         self.hide()
         self._floating_ball.move(ball_pos)
         self._floating_ball.show()
         self._is_ball_mode = True
+        QTimer.singleShot(0, lambda: setattr(self, "_manual_hide_requested", False))
 
     def _expand_from_ball(self):
         """Expand from floating ball back to full window — window appears at ball's bottom-left."""
@@ -719,9 +1169,8 @@ class MainWindow(QWidget):
                     try:
                         text = data.decode('utf-8', errors='replace')
                         if text:
-                            clipboard.setText(text)
-                            self._show_toast("已复制 ✓")
-                            return
+                            if self.copy_or_paste_text(text):
+                                return
                     except Exception as e:
                         from .utils import get_logger
                         get_logger("main_window").debug("text clipboard set failed: %s", e)
@@ -875,7 +1324,11 @@ class MainWindow(QWidget):
     def _update_status(self):
         count = self._store.get_entry_count()
         size = self._store.get_total_size_bytes()
-        self._status_label.setText(f"共 {count} 条 · {format_bytes(size)} / 200 MB")
+        cap = self._settings.get_storage_cap_bytes()
+        if cap > 0:
+            self._status_label.setText(f"共 {count} 条 · {format_bytes(size)} / {format_bytes(cap)}")
+        else:
+            self._status_label.setText(f"共 {count} 条 · {format_bytes(size)} · 本地保存")
 
     def _show_toast(self, msg: str):
         self._status_label.setText(msg)
