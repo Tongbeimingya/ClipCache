@@ -20,6 +20,13 @@ UPDATER_EXE_NAME = "ClipCache_Updater.exe"
 NEW_EXE_NAME = "ClipCache_new.exe"
 
 
+def release_version() -> str:
+    """Use v3.0 style names for patch-zero releases."""
+    if __version__.endswith(".0"):
+        return __version__.rsplit(".", 1)[0]
+    return __version__
+
+
 def _kill_running_process():
     """Kill ClipCache if it's running, so PyInstaller can overwrite the exe."""
     try:
@@ -57,9 +64,10 @@ def build_main():
     if theme_dir.exists():
         args.append(f"--add-data={theme_dir}{os.pathsep}resources/styles")
 
-    ball_img = project_root / "dist" / "clipcache_data" / "ball.png"
-    if ball_img.exists():
-        args.append(f"--add-data={ball_img}{os.pathsep}clipcache_data")
+    skins_dir = project_root / "clipcache" / "resources" / "skins"
+    if skins_dir.exists():
+        for img in skins_dir.glob("*.png"):
+            args.append(f"--add-data={img}{os.pathsep}clipcache_data")
 
     hidden_imports = [
         "PySide6.QtCore", "PySide6.QtGui", "PySide6.QtWidgets",
@@ -68,6 +76,7 @@ def build_main():
         "clipcache.clipboard_monitor", "clipcache.main_window",
         "clipcache.history_card", "clipcache.search_bar",
         "clipcache.system_tray", "clipcache.auto_cleanup",
+        "clipcache.phrase_library", "clipcache.hotkey_manager",
         "clipcache.version",
     ]
     for mod in hidden_imports:
@@ -157,7 +166,7 @@ def package_update():
         new_exe.unlink()
     shutil.copy2(src_exe, new_exe)
 
-    zip_name = f"ClipCache_Update_v{__version__}.zip"
+    zip_name = f"ClipCache_Update_v{release_version()}.zip"
     zip_path = dist_dir / zip_name
 
     print(f"Packaging {zip_name}...")
@@ -179,7 +188,7 @@ def package_update():
 
 def main():
     print("=" * 60)
-    print(f"  ClipCache Update Builder v{__version__}")
+    print(f"  ClipCache Update Builder v{release_version()}")
     print("=" * 60)
     print()
 
@@ -199,7 +208,7 @@ def main():
     print()
     print("=" * 60)
     print("  Build complete!")
-    print(f"  Update package: dist/ClipCache_Update_v{__version__}.zip")
+    print(f"  Update package: dist/ClipCache_Update_v{release_version()}.zip")
     print("=" * 60)
 
 

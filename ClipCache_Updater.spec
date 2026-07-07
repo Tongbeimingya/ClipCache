@@ -2,7 +2,7 @@
 
 
 a = Analysis(
-    ['e:\\File\\Project\\spates\\updater\\updater.py'],
+    ['E:\\File\\Project\\spates\\updater\\updater.py'],
     pathex=[],
     binaries=[],
     datas=[],
